@@ -603,6 +603,29 @@ describe('agent table tools domain (real DB)', () => {
       expect(emitFields).toHaveBeenCalledWith(items.id);
     });
 
+    it('trims a description, clears it when blank and keeps it when omitted', async () => {
+      const { table: trimmed } = await applyAgentSchema('agent_items', {
+        ops: [{ op: 'update_field', name: 'notes', set: { description: '  Free text  ' } }],
+      });
+      expect(fieldNamed(trimmed, 'notes')).toMatchObject({
+        description: 'Free text',
+        type: 'text',
+      });
+
+      const { table: cleared } = await applyAgentSchema('agent_items', {
+        ops: [{ op: 'update_field', name: 'notes', set: { description: '   ' } }],
+      });
+      expect(fieldNamed(cleared, 'notes')).toMatchObject({ description: null, type: 'text' });
+
+      const { table: renamed } = await applyAgentSchema('agent_items', {
+        ops: [
+          { op: 'update_field', name: 'notes', set: { description: 'Kept' } },
+          { op: 'update_field', name: 'notes', set: { name: 'remarks' } },
+        ],
+      });
+      expect(fieldNamed(renamed, 'remarks')).toMatchObject({ description: 'Kept' });
+    });
+
     it('changes a field type, dropping a default that no longer fits', async () => {
       await applyAgentSchema('agent_items', {
         ops: [{ op: 'update_field', name: 'notes', set: { default: 'n/a' } }],
